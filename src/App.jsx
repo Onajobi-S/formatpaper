@@ -25,6 +25,9 @@ import {
 } from "lucide-react";
 
 const HISTORY_STORAGE_KEY = "formatpaper-history-v1";
+const OWNER_ACCESS_STORAGE_KEY = "formatpaper-owner-access-v1";
+const OWNER_EMAIL = "owner@formatpaper.app";
+const OWNER_CODE = "FORMATPAPER-ADMIN-2026";
 
 export default function FormatPaperApp() {
   const brandName = "FormatPaper";
@@ -85,16 +88,19 @@ Johnson, P. (2021). Retail stock control and performance.`;
   const [smartMode, setSmartMode] = useState(true);
   const [smartInsights, setSmartInsights] = useState([]);
   const [exportState, setExportState] = useState("idle");
-  const [authorName, setAuthorName] = useState("Joy Example");
-  const [authorAffiliation, setAuthorAffiliation] = useState("Canterbury Christ Church University");
-  const [authorDepartment, setAuthorDepartment] = useState("School of Nursing");
-  const [authorEmail, setAuthorEmail] = useState("joy@example.com");
+  const [authorName, setAuthorName] = useState("Sultan Example");
+  const [authorAffiliation, setAuthorAffiliation] = useState("Ulster University");
+  const [authorDepartment, setAuthorDepartment] = useState("School of Tech & Business");
+  const [authorEmail, setAuthorEmail] = useState("sultan@example.com");
   const [uploadState, setUploadState] = useState("idle");
   const [uploadMessage, setUploadMessage] = useState("Upload a .docx or .txt file to populate the editor.");
   const [activeView, setActiveView] = useState("home");
-  const [isSignedIn, setIsSignedIn] = useState(true);
+  const [isSignedIn, setIsSignedIn] = useState(false);
   const [plan, setPlan] = useState("free");
-  const [ownerMode, setOwnerMode] = useState(true);
+  const [ownerMode, setOwnerMode] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [adminCode, setAdminCode] = useState("");
+  const [accessMessage, setAccessMessage] = useState("Enter the owner email and admin code to unlock Pro owner access.");
   const [projectHistory, setProjectHistory] = useState([]);
   const [selectedHistoryId, setSelectedHistoryId] = useState(null);
 
@@ -180,9 +186,17 @@ Nguyen, T. (2020). Data-driven stock visibility.`
     if (typeof window === "undefined") return;
     try {
       const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
-      if (!raw) return;
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) setProjectHistory(parsed);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setProjectHistory(parsed);
+      }
+      const ownerRaw = window.localStorage.getItem(OWNER_ACCESS_STORAGE_KEY);
+      if (ownerRaw === "enabled") {
+        setOwnerMode(true);
+        setIsSignedIn(true);
+        setPlan("pro");
+        setAccessMessage("Owner access restored on this browser.");
+      }
     } catch (error) {
       console.error(error);
     }
@@ -196,6 +210,19 @@ Nguyen, T. (2020). Data-driven stock visibility.`
       console.error(error);
     }
   }, [projectHistory]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      if (ownerMode) {
+        window.localStorage.setItem(OWNER_ACCESS_STORAGE_KEY, "enabled");
+      } else {
+        window.localStorage.removeItem(OWNER_ACCESS_STORAGE_KEY);
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  }, [ownerMode]);
 
   function normalizeLines(text) {
     return String(text || "")
@@ -518,6 +545,29 @@ Nguyen, T. (2020). Data-driven stock visibility.`
     }
   }
 
+  function enableOwnerAccess() {
+    const emailOk = loginEmail.trim().toLowerCase() === OWNER_EMAIL.toLowerCase();
+    const codeOk = adminCode.trim() === OWNER_CODE;
+
+    if (emailOk && codeOk) {
+      setOwnerMode(true);
+      setIsSignedIn(true);
+      setPlan("pro");
+      setAccessMessage("Owner access enabled. Pro is fully unlocked on this browser.");
+      setAdminCode("");
+      setActiveView("dashboard");
+      return;
+    }
+
+    setAccessMessage("Incorrect owner email or admin code.");
+  }
+
+  function disableOwnerAccess() {
+    setOwnerMode(false);
+    setPlan("free");
+    setAccessMessage("Owner access disabled.");
+  }
+
   function loadTestCase(testKey) {
     const nextText = testCases[testKey];
     if (!nextText) return;
@@ -826,13 +876,13 @@ Nguyen, T. (2020). Data-driven stock visibility.`
                   setActiveView("dashboard");
                   return;
                 }
-                setIsSignedIn((prev) => !prev);
+                setActiveView("dashboard");
               }}
               className={`rounded-2xl px-4 py-2 text-sm font-medium transition ${
                 ownerMode ? "bg-blue-900 text-white" : isSignedIn ? "bg-blue-100 text-blue-900" : "border border-blue-200 bg-white text-blue-800 hover:bg-blue-50"
               }`}
             >
-              {ownerMode ? "Owner access" : isSignedIn ? "Signed in" : "Sign in"}
+              {ownerMode ? "Owner access" : isSignedIn ? "Signed in" : "Access"}
             </button>
           </div>
         </header>
@@ -1072,23 +1122,47 @@ Nguyen, T. (2020). Data-driven stock visibility.`
                   </div>
                   <div className="rounded-2xl border border-blue-100 bg-blue-50/40 p-4 text-sm text-blue-800">
                     {ownerMode
-                      ? "Owner access is enabled on this prototype. You have full Pro access locally, including project history, DOCX export, and all visible features."
+                      ? "Owner access is enabled on this prototype. Pro is unlocked on this browser."
                       : isSignedIn
-                        ? "You are signed in. Your dashboard can be extended later with real authentication."
-                        : "You are currently signed out. This button can later be connected to real login flows."}
+                        ? "You are signed in as a normal user. Owner Pro access still requires the owner email and admin code."
+                        : "Use the owner email and admin code below to unlock Pro owner access for yourself only."}
+                  </div>
+                  <div className="mt-4 grid gap-3">
+                    <input
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      placeholder="Owner email"
+                      className="rounded-2xl border border-blue-200 p-3 text-sm outline-none focus:border-blue-500"
+                    />
+                    <input
+                      value={adminCode}
+                      onChange={(e) => setAdminCode(e.target.value)}
+                      placeholder="Admin code"
+                      type="password"
+                      className="rounded-2xl border border-blue-200 p-3 text-sm outline-none focus:border-blue-500"
+                    />
+                    <div className="rounded-2xl border border-blue-100 bg-white p-3 text-sm text-blue-700">
+                      {accessMessage}
+                    </div>
                   </div>
                   <div className="mt-4 flex flex-wrap gap-3">
                     <button
-                      onClick={() => setOwnerMode((prev) => !prev)}
-                      className={`rounded-2xl px-4 py-3 text-sm font-medium ${ownerMode ? "bg-blue-900 text-white" : "border border-blue-200 bg-white text-blue-800"}`}
+                      onClick={enableOwnerAccess}
+                      className="rounded-2xl bg-blue-900 px-4 py-3 text-sm font-medium text-white"
                     >
-                      {ownerMode ? "Disable owner access" : "Enable owner access"}
+                      Unlock owner Pro
+                    </button>
+                    <button
+                      onClick={disableOwnerAccess}
+                      className="rounded-2xl border border-blue-200 px-4 py-3 text-sm font-medium text-blue-800 hover:bg-blue-50"
+                    >
+                      Disable owner access
                     </button>
                     <button
                       onClick={() => setIsSignedIn((prev) => !prev)}
                       className="rounded-2xl border border-blue-200 px-4 py-3 text-sm font-medium text-blue-800 hover:bg-blue-50"
                     >
-                      {isSignedIn ? "Sign out" : "Sign in"}
+                      {isSignedIn ? "Sign out" : "Sign in normally"}
                     </button>
                   </div>
                 </div>
@@ -1119,7 +1193,7 @@ Nguyen, T. (2020). Data-driven stock visibility.`
                   Pricing mockup for a future launch
                 </div>
                 <h2 className="text-3xl font-bold text-blue-950">Simple student-friendly pricing</h2>
-                <p className="mt-3 text-blue-700">This screen gives the product a more realistic SaaS structure. Owner access can unlock Pro locally without payment during development.</p>
+                <p className="mt-3 text-blue-700">This screen gives the product a more realistic SaaS structure. Owner access now requires the owner email and admin code instead of a visible toggle.</p>
               </div>
             </div>
 
@@ -1156,6 +1230,18 @@ Nguyen, T. (2020). Data-driven stock visibility.`
             </div>
           </div>
         )}
+              <footer className="mt-12 border-t border-blue-100 pt-6 text-center text-sm text-gray-500">
+  Powered by{" "}
+  <a
+    href="https://www.tiktok.com/@som_snult"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="font-semibold text-blue-700 hover:underline"
+  >
+    Onajobi Sultan
+  </a>
+  <div className="mt-2 text-xs text-gray-400">© {new Date().getFullYear()} FormatPaper</div>
+</footer>
       </div>
     </div>
   );
